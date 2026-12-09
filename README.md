@@ -6,7 +6,7 @@ Small, single-user tech demos. Each app lives in `apps/<slug>/` and runs on its 
 
 ### floorplan-3d
 
-2D floor-plan editor with a live 3D view, orbit and first-person walk modes, a minimap, sample plans, JSON import/export, and a trace-over image.
+2D floor-plan editor with a live 3D view, multiple levels and staircases, orbit and first-person walk modes, a minimap, sample plans, JSON import/export, and a trace-over image.
 
 ```bash
 cd apps/floorplan-3d

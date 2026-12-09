@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { parseFloorPlan, type FloorPlan } from './floorplan'
 import { house } from './samples'
 
-const KEY = 'floorplan-3d:plan:v1'
+const KEY = 'floorplan-3d:plan:v2'
+const LEGACY_KEY = 'floorplan-3d:plan:v1'
 
 function initial(): FloorPlan {
   try {
-    const s = localStorage.getItem(KEY)
+    const s = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
     if (s) return parseFloorPlan(JSON.parse(s))
   } catch {
     /* fall through to sample */

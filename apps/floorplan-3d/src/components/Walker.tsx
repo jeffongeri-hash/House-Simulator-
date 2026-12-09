@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { PerspectiveCamera } from 'three'
-import { collisionSegments, defaultSpawn, resolveCollisions, type FloorPlan } from '@/lib/floorplan'
+import { collisionAt, defaultSpawn, levelElevation, resolveCollisions, supportAt, type FloorPlan } from '@/lib/floorplan'
 
 export interface PlayerState {
   x: number
   z: number
   yaw: number
+  feetY: number
+  levelId: string
 }
 
 const EYE = 1.65
@@ -22,23 +24,31 @@ interface Props {
   onEngaged: (engaged: boolean) => void
 }
 
-/** First-person controller: WASD + mouse look (pointer lock, or click-drag fallback), arrows/Q/E turn, Shift sprints. */
+/** First-person controller. Feet follow stairs, and walls on the floors you overlap still block. */
 export function Walker({ plan, player, onEngaged }: Props) {
   const { camera, gl } = useThree()
-  const segs = useMemo(() => collisionSegments(plan), [plan])
   const keys = useRef(new Set<string>())
   const pitch = useRef(0)
+  const levelIdx = useRef(0)
+  const feetY = useRef(0)
+  const camY = useRef(EYE)
 
   useEffect(() => {
     const s = defaultSpawn(plan)
+    levelIdx.current = s.levelIndex
+    feetY.current = levelElevation(plan, s.levelIndex)
+    camY.current = feetY.current + EYE
     player.current.x = s.x * plan.grid
     player.current.z = s.y * plan.grid
     player.current.yaw = (s.yawDeg * Math.PI) / 180
+    player.current.feetY = feetY.current
+    player.current.levelId = plan.levels[s.levelIndex]?.id ?? plan.levels[0].id
     pitch.current = 0
     const cam = camera as PerspectiveCamera
     cam.fov = 72
     cam.updateProjectionMatrix()
-    // spawn only when entering walk mode
+    camera.position.set(player.current.x, camY.current, player.current.z)
+    // Respawn when walk mode opens, not on every plan edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -50,10 +60,15 @@ export function Walker({ plan, player, onEngaged }: Props) {
       pitch.current = Math.max(-1.35, Math.min(1.35, pitch.current - dy * LOOK))
     }
     const onMove = (e: MouseEvent) => {
+      if (Math.abs(e.movementX) > 280 || Math.abs(e.movementY) > 280) return
       if (document.pointerLockElement === el || dragging) look(e.movementX, e.movementY)
     }
-    const onDown = () => (dragging = true)
-    const onUp = () => (dragging = false)
+    const onDown = () => {
+      dragging = true
+    }
+    const onUp = () => {
+      dragging = false
+    }
     const onClick = () => {
       onEngaged(true)
       try {
@@ -112,13 +127,25 @@ export function Walker({ plan, player, onEngaged }: Props) {
       const rz = -Math.sin(p.yaw)
       const dx = ((fx * f + rx * r) / len) * speed
       const dz = ((fz * f + rz * r) / len) * speed
-      // sub-step so low frame rates cannot tunnel through thin walls
-      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.1))
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08))
       for (let i = 0; i < steps; i++) {
+        const segs = collisionAt(plan, feetY.current, levelIdx.current)
         ;[p.x, p.z] = resolveCollisions(p.x + dx / steps, p.z + dz / steps, RADIUS, segs)
+        const support = supportAt(plan, p.x, p.z, levelIdx.current)
+        levelIdx.current = support.levelIndex
+        feetY.current = support.feetY
       }
+    } else {
+      const support = supportAt(plan, p.x, p.z, levelIdx.current)
+      levelIdx.current = support.levelIndex
+      feetY.current = support.feetY
     }
-    camera.position.set(p.x, EYE, p.z)
+    const level = plan.levels[levelIdx.current] ?? plan.levels[0]
+    p.feetY = feetY.current
+    p.levelId = level.id
+    const target = feetY.current + EYE
+    camY.current += (target - camY.current) * (1 - Math.exp(-12 * dt))
+    camera.position.set(p.x, camY.current, p.z)
     camera.rotation.set(pitch.current, p.yaw, 0, 'YXZ')
   })
 

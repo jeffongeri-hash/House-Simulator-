@@ -1,8 +1,8 @@
-import { wallLengthCells, type FloorPlan, type Opening, type Wall } from '@/lib/floorplan'
+import { dirOf, dirRight, stairCorners, wallLengthCells, type FloorPlan, type Level, type Opening, type Pt, type Stair, type Wall } from '@/lib/floorplan'
 
 const INK = '#2b303b'
 
-function centroid(poly: [number, number][]) {
+function centroid(poly: Pt[]) {
   const n = poly.length
   return [poly.reduce((s, p) => s + p[0], 0) / n, poly.reduce((s, p) => s + p[1], 0) / n] as const
 }
@@ -32,14 +32,15 @@ export function OpeningGlyph({ op, wall, plan, ghost }: { op: Opening; wall: Wal
   )
 }
 
-export function PlanLayers({ plan, labels = true }: { plan: FloorPlan; labels?: boolean }) {
+export function PlanLayers({ level, plan, labels = true, ghost = false }: { level: Level; plan: FloorPlan; labels?: boolean; ghost?: boolean }) {
   const th = plan.wallThickness / plan.grid
+  const stroke = ghost ? '#a8a29e' : INK
   return (
     <g>
-      {plan.rooms.map((r) => (
+      {level.rooms.map((r) => (
         <g key={r.id}>
-          <polygon points={r.polygon.map((p) => p.join(',')).join(' ')} fill={r.color} fillOpacity={0.55} />
-          {labels && (
+          <polygon points={r.polygon.map((p) => p.join(',')).join(' ')} fill={r.color} fillOpacity={ghost ? 0.18 : 0.55} />
+          {labels && !ghost && (
             <text
               x={centroid(r.polygon)[0]}
               y={centroid(r.polygon)[1]}
@@ -54,10 +55,59 @@ export function PlanLayers({ plan, labels = true }: { plan: FloorPlan; labels?: 
           )}
         </g>
       ))}
-      {plan.walls.map((w) => (
-        <line key={w.id} x1={w.a[0]} y1={w.a[1]} x2={w.b[0]} y2={w.b[1]} stroke={INK} strokeWidth={th} strokeLinecap="square" />
+      {level.walls.map((w) => (
+        <line key={w.id} x1={w.a[0]} y1={w.a[1]} x2={w.b[0]} y2={w.b[1]} stroke={stroke} strokeWidth={th} strokeLinecap="square" />
       ))}
-      {plan.walls.flatMap((w) => w.openings.map((op, i) => <OpeningGlyph key={`${w.id}-${i}`} op={op} wall={w} plan={plan} />))}
+      {level.walls.flatMap((w) => w.openings.map((op, i) => <OpeningGlyph key={`${w.id}-${i}`} op={op} wall={w} plan={plan} ghost={ghost} />))}
+    </g>
+  )
+}
+
+function arrowHead(tip: Pt, from: Pt) {
+  const ang = Math.atan2(tip[1] - from[1], tip[0] - from[0])
+  const head = 0.55
+  const left: Pt = [tip[0] - head * Math.cos(ang - 0.45), tip[1] - head * Math.sin(ang - 0.45)]
+  const right: Pt = [tip[0] - head * Math.cos(ang + 0.45), tip[1] - head * Math.sin(ang + 0.45)]
+  return `${tip[0]},${tip[1]} ${left[0]},${left[1]} ${right[0]},${right[1]}`
+}
+
+export function StairGlyph({ stair, role }: { stair: Stair; role: 'flight' | 'opening' }) {
+  const d = dirOf(stair.dir)
+  const r = dirRight(stair.dir)
+  const at = (along: number): Pt => [
+    stair.x + r[0] * (stair.width / 2) + d[0] * stair.run * along,
+    stair.y + r[1] * (stair.width / 2) + d[1] * stair.run * along,
+  ]
+  const tail = at(role === 'opening' ? 0.78 : 0.22)
+  const tip = at(role === 'opening' ? 0.38 : 0.78)
+  const points = stairCorners(stair)
+    .map((p) => p.join(','))
+    .join(' ')
+  return (
+    <g style={{ pointerEvents: 'none' }}>
+      <polygon
+        points={points}
+        fill={role === 'flight' ? '#f59e0b' : '#fff7ed'}
+        fillOpacity={role === 'flight' ? 0.38 : 0.15}
+        stroke="#b45309"
+        strokeWidth={0.1}
+        strokeDasharray={role === 'opening' ? '0.42 0.24' : undefined}
+      />
+      <line x1={tail[0]} y1={tail[1]} x2={tip[0]} y2={tip[1]} stroke="#b45309" strokeWidth={0.12} strokeLinecap="round" />
+      <polygon points={arrowHead(tip, tail)} fill="#b45309" />
+    </g>
+  )
+}
+
+/** Flights on this level, and the matching opening on the level above. */
+export function StairOverlay({ plan, levelId }: { plan: FloorPlan; levelId: string }) {
+  return (
+    <g>
+      {plan.stairs.map((stair) => {
+        if (stair.lowerLevelId === levelId) return <StairGlyph key={stair.id} stair={stair} role="flight" />
+        if (stair.upperLevelId === levelId) return <StairGlyph key={stair.id} stair={stair} role="opening" />
+        return null
+      })}
     </g>
   )
 }
