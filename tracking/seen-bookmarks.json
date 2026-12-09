@@ -1,0 +1,9 @@
+{
+  "note": "Proposed list; bookmarks considered for demos. status: used | proposed | seen",
+  "bookmarks": [
+    { "id": "2110036224320884998", "url": "https://x.com/i/status/2110036224320884998", "topic": "floor plan to walkable 3D house", "status": "used", "app": "apps/floorplan-3d" },
+    { "id": "2101311813908652069", "url": "https://x.com/i/status/2101311813908652069", "topic": "Jev fast trading model explainer", "status": "proposed", "app": "apps/jev-paper-trader" },
+    { "id": "2107887351338774581", "url": "https://x.com/i/status/2107887351338774581", "topic": "Jev and Grok Bot setup in 7 minutes", "status": "proposed", "app": "apps/jev-paper-trader" },
+    { "id": "2108633991951847844", "url": "https://x.com/i/status/2108633991951847844", "topic": "Opus 5.5 plus Jev trading bot", "status": "proposed", "app": "apps/jev-paper-trader" }
+  ]
+}
