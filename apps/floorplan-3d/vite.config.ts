@@ -1,0 +1,13 @@
+import path from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  // Root-absolute assets. Set the Vercel project root to this app so `/assets/*` resolves.
+  base: '/',
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
+  build: { outDir: 'dist' },
+})
